@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(mv agent-chatbot/.github .)",
+      "Bash(mv agent-chatbot/node_modules .)",
+      "Bash(mv agent-chatbot/package.json .)",
+      "Bash(mv agent-chatbot/package-lock.json .)",
+      "Bash(mv agent-chatbot/public .)",
+      "Bash(mv skills/backend.md .github/skills/)",
+      "Bash(mv skills/git-version-control.md .github/skills/)",
+      "Bash(rmdir skills *)",
+      "Bash(rmdir agent-chatbot/mcps agent-chatbot/plugins)",
+      "Bash(rmdir agent-chatbot *)"
+    ]
+  }
+}
