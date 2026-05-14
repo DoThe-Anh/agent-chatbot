@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ChatGPT Style Agent - agent-chatbot</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+        body { background-color: #212121; color: #ececf1; display: flex; height: 100vh; overflow: hidden; }
+
+        /* 1. THANH SIDEBAR BÊN TRÁI (Giống ChatGPT) */
+        #sidebar { width: 260px; background-color: #171717; padding: 10px; display: flex; flex-direction: column; justify-content: space-between; border-right: 1px solid #2f2f2f; }
+        #new-chat-btn { background: transparent; color: #fff; border: 1px solid #4d4d4d; padding: 12px; border-radius: 6px; font-size: 14px; cursor: pointer; text-align: left; display: flex; align-items: center; gap: 10px; transition: background 0.2s; }
+        #new-chat-btn:hover { background-color: #2a2a2a; }
+        .history-list { flex: 1; margin-top: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+        .history-item { padding: 10px; border-radius: 6px; font-size: 14px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #b4b4b4; }
+        .history-item:hover, .history-item.active { background-color: #212121; color: #fff; }
+        .user-profile { padding: 12px; border-top: 1px solid #2f2f2f; font-size: 14px; display: flex; align-items: center; gap: 10px; color: #fff; }
+        .avatar-circle { width: 32px; height: 32px; background: #ab68ff; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-weight: bold; font-size: 12px; }
+
+        /* 2. KHUNG CHÍNH CHỨA CHAT BÊN PHẢI */
+        #main-container { flex: 1; display: flex; flex-direction: column; position: relative; height: 100%; background-color: #212121; }
+        
+        /* Trạng thái trống lúc mới vào (Giống hệt câu hỏi mồi của ChatGPT) */
+        #welcome-screen { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 20px; }
+        #welcome-title { font-size: 24px; font-weight: 600; color: #fff; text-align: center; }
+        
+        /* Danh sách tin nhắn cuộn */
+        #chat-messages { flex: 1; overflow-y: auto; padding: 40px 0; display: none; flex-direction: column; }
+        .row-wrapper { width: 100%; max-width: 720px; margin: 0 auto; padding: 16px 20px; display: flex; gap: 20px; }
+        .message-avatar { width: 30px; height: 30px; border-radius: 4px; display: flex; justify-content: center; align-items: center; font-weight: bold; font-size: 12px; flex-shrink: 0; }
+        .user-avatar { background-color: #007bff; }
+        .agent-avatar { background-color: #10a37f; } /* Màu xanh lá đặc trưng của AI */
+        .message-text { font-size: 16px; line-height: 1.6; color: #ececf1; word-wrap: break-word; white-space: pre-line; }
+
+        /* 3. KHUNG NHẬP LIỆU CHÍNH GIỮA PHÍA DƯỚI */
+        #input-container { width: 100%; max-width: 720px; margin: 0 auto; padding: 0 20px 24px 20px; background-color: #212121; }
+        .input-box-wrapper { position: relative; display: flex; align-items: center; background-color: #2f2f2f; border-radius: 24px; border: 1px solid #424242; padding: 6px 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        #message-input { flex: 1; background: transparent; border: none; outline: none; color: #fff; padding: 12px; font-size: 16px; resize: none; max-height: 200px; }
+        #message-input::placeholder { color: #7d7d7d; }
+        #send-btn { background-color: #676767; color: #212121; border: none; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; display: flex; justify-content: center; align-items: center; font-size: 18px; transition: background 0.2s, color 0.2s; }
+        #send-btn.active { background-color: #ffffff; color: #000; }
+        .footer-note { font-size: 12px; color: #7d7d7d; text-align: center; margin-top: 12px; }
+    </style>
+</head>
+<body>
+
+    <!-- THANH SIDEBAR TRÁI -->
+    <div id="sidebar">
+        <div>
+            <button id="new-chat-btn">
+                <span>➕</span> Đoạn chat mới
+            </button>
+            <div class="history-list">
+                <div class="history-item active">Skill.md Backend Development</div>
+                <div class="history-item">Tìm hiểu kiến trúc Multi-tenant</div>
+                <div class="history-item">Sửa lỗi kết nối MySQL</div>
+            </div>
+        </div>
+        <div class="user-profile">
+            <div class="avatar-circle">TA</div>
+            <span>Thế Anh Đỗ</span>
+        </div>
+    </div>
+
+    <!-- KHUNG KHÔNG GIAN CHAT PHẢI -->
+    <div id="main-container">
+        <!-- Màn hình chào ban đầu -->
+        <div id="welcome-screen">
+            <div id="welcome-title">Hôm nay bạn có ý tưởng gì?</div>
+        </div>
+
+        <!-- Vùng hiển thị tin nhắn khi bắt đầu Chat -->
+        <div id="chat-messages"></div>
+
+        <!-- Khung gõ tin nhắn -->
+        <div id="input-container">
+            <div class="input-box-wrapper">
+                <input type="text" id="message-input" placeholder="Hỏi bất kỳ điều gì..." autocomplete="off">
+                <button id="send-btn" disabled>↑</button>
+            </div>
+            <div class="footer-note">Agent-Chatbot có thể đưa ra câu trả lời sai lệch dựa trên tài liệu huấn luyện. Hãy xác minh lại thông tin.</div>
+        </div>
+    </div>
+
+    <script>
+        const chatMessages = document.getElementById('chat-messages');
+        const welcomeScreen = document.getElementById('welcome-screen');
+        const messageInput = document.getElementById('message-input');
+        const sendBtn = document.getElementById('send-btn');
+
+        const PROJECT_ID = "du_an_demo_01"; 
+
+        // Kích hoạt nút gửi khi có chữ
+        messageInput.addEventListener('input', () => {
+            if (messageInput.value.trim() !== "") {
+                sendBtn.removeAttribute('disabled');
+                sendBtn.classList.add('active');
+            } else {
+                sendBtn.setAttribute('disabled', 'true');
+                sendBtn.classList.remove('active');
+            }
+        });
+
+        async function sendMessage() {
+            const text = messageInput.value.trim();
+            if (!text) return;
+
+            // Ẩn màn hình chào, hiện khung tin nhắn giống ChatGPT
+            welcomeScreen.style.display = 'none';
+            chatMessages.style.display = 'flex';
+
+            // 1. Gắn tin nhắn của User
+            appendMessage(text, 'User', 'user-avatar');
+            messageInput.value = '';
+            sendBtn.setAttribute('disabled', 'true');
+            sendBtn.classList.remove('active');
+
+            // 2. Tạo hiệu ứng AI đang xử lý
+            const loadingId = appendMessage('Đang suy nghĩ...', 'AI', 'agent-avatar');
+
+            try {
+                const response = await fetch(`http://localhost:5000/api/v1/projects/${PROJECT_ID}/chat`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: text })
+                });
+                
+                const data = await response.json();
+                document.getElementById(loadingId).innerText = data.reply;
+            } catch (error) {
+                document.getElementById(loadingId).innerText = "❌ Lỗi kết nối hệ thống server.";
+            }
+        }
+
+        function appendMessage(text, senderName, avatarClass) {
+            const id = 'msg-' + Date.now();
+            const row = document.createElement('div');
+            row.className = 'row-wrapper';
+            row.innerHTML = `
+                <div class="message-avatar ${avatarClass}">${senderName === 'User' ? 'U' : 'AI'}</div>
+                <div class="message-text" id="${id}">${text}</div>
+            `;
+            chatMessages.appendChild(row);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+            return id;
+        }
+
+        sendBtn.addEventListener('click', sendMessage);
+        messageInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') sendMessage(); });
+    </script>
+</body>
+</html>
